@@ -1,0 +1,12 @@
+{
+  "model": "llama-base",
+  "n": 200,
+  "valid_json_rate": 1.0,
+  "valid_plan_rate": 0.995,
+  "exact_match_rate": 0.765,
+  "exact_match_seen_wording": 0.78,
+  "exact_match_held_out_wording": 0.75,
+  "avg_plan_seconds": 2.2759,
+  "avg_input_tokens": 274.31,
+  "avg_output_tokens": 93.215
+}
