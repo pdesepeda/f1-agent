@@ -56,17 +56,3 @@ are in [`agent/README_OSC.md`](agent/README_OSC.md).
   (`cost_analysis.py`); planning time and input/output tokens per model (`evaluate.py`).
 - **Failures:** tool-level failures (`failure_analysis.py`). Rejected model plans
   and model-loading errors are reported separately and are not counted as tool failures.
-
-## Results (200-question planning test set)
-
-| Metric | Base Llama | Llama + LoRA |
-|---|---:|---:|
-| Valid JSON rate | 100% | 100% |
-| Valid plan rate | 99.5% | 100% |
-| Exact-match rate | 76.5% | 100% |
-| Held-out wording accuracy | 75% | 100% |
-| Average planning time | 2.2759 sec | 2.0881 sec |
-| Average input tokens | 274.31 | 274.31 |
-| Average output tokens | 93.215 | 39.02 |
-
-These measure exact-match **tool-plan** accuracy, not factual-answer accuracy.
