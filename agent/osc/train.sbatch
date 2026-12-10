@@ -5,11 +5,9 @@
 #SBATCH --time=02:00:00
 #SBATCH --output=logs/%x-%j.out
 # mkdir -p logs && sbatch osc/train.sbatch     (check with: squeue -u $USER)
-module load miniconda3/24.1.2-py310
+module load miniconda3/24.1.2-py310/24.1.2-py310
 source activate f1llama
 export HF_HUB_OFFLINE=1
 
-TRAIN="data/plan_train.jsonl"
-[ -f data/answer_train.jsonl ] && TRAIN="$TRAIN data/answer_train.jsonl"
-
-python train_lora.py --train $TRAIN --val data/plan_val.jsonl --out outputs/f1-lora
+# Planning-only LoRA fine-tune.
+python train_lora.py --train data/plan_train.jsonl --val data/plan_val.jsonl --out outputs/f1-lora

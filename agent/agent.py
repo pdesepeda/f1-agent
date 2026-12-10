@@ -166,8 +166,8 @@ class F1Agent:
             )
 
         except Exception as error:
-            # Show the real reason Gemini failed.
-            print("\nGemini final-answer error:")
+            # Show the real reason the model failed.
+            print("\nModel final-answer error:")
             print(type(error).__name__)
             print(error)
 

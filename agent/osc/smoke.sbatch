@@ -9,4 +9,4 @@ module load miniconda3/24.1.2-py310
 source activate f1llama
 export HF_HUB_OFFLINE=1         # use the weights downloaded in setup_env.sh
 nvidia-smi
-python smoke_test.py
+python smoke_test.py "${1:-}"

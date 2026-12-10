@@ -1,9 +1,13 @@
-# train_lora - LoRA fine-tune of Llama on the planning (and answer) data
+# train_lora - LoRA fine-tune of Llama 3.2 3B Instruct on the tool-planning data
+#
+# Planning-only fine-tuning: the model learns to turn an F1 question into a
+# JSON tool plan. Final answers still come from the model's normal instruct
+# behaviour via prompts.build_answer_prompt().
 #
 # Run on an OSC GPU node through osc/train.sbatch, not on a login node.
 #
 #   python train_lora.py \
-#       --train data/plan_train.jsonl data/answer_train.jsonl \
+#       --train data/plan_train.jsonl \
 #       --val data/plan_val.jsonl \
 #       --out outputs/f1-lora
 
@@ -65,8 +69,8 @@ def main():
         warmup_steps=0.03,      # float < 1 = fraction of steps (transformers 5)
         bf16=True,
         gradient_checkpointing=True,
-        # Answer prompts include tool JSON and can get long. Anything past
-        # this is cut off, so keep it above your longest example.
+        # Anything past this is cut off, so keep it above your longest example.
+        # (Planning examples are ~300 tokens; the default leaves plenty of room.)
         max_length=args.max_length,
         logging_steps=10,
         eval_strategy="epoch" if val_ds is not None else "no",

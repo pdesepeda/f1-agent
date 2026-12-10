@@ -1,12 +1,12 @@
-# evaluate - compare models on the held-out planning test set
+# evaluate - compare base Llama vs Llama + LoRA on the held-out planning test set
 #
-# This is the cost/failure analysis for the model swap. For each test question
+# This is the cost/failure analysis for fine-tuning. For each test question
 # it records whether the plan was valid JSON, whether the agent accepted it,
 # whether it matched the correct plan, the latency, and the token usage.
+# Both models read the same data/plan_test.jsonl (200 questions).
 #
-#   Gemini (laptop):  python evaluate.py --model gemini
-#   Llama base (OSC): python evaluate.py --model llama
-#   Llama + LoRA:     python evaluate.py --model llama --adapter outputs/f1-lora
+#   Base (OSC):  python evaluate.py --model base --tag llama-base
+#   LoRA (OSC):  python evaluate.py --model lora --adapter outputs/f1-lora --tag llama-lora
 #
 # --full also runs the tools and the final answer (needs internet for OpenF1).
 
@@ -18,6 +18,7 @@ from collections import Counter
 from pathlib import Path
 
 from agent import F1Agent, AgentError
+from llama_model import MODEL_CHOICES, load_model
 from tools import _normalize_name
 
 
@@ -32,20 +33,10 @@ def plan_key(plan):
     return Counter(items)
 
 
-def load_model(name, adapter, base):
-    if name == "gemini":
-        from dotenv import load_dotenv
-        load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=True)
-        from model import GeminiModel
-        return GeminiModel()
-    from llama_model import LlamaModel, DEFAULT_BASE_MODEL
-    return LlamaModel(base_model=base or DEFAULT_BASE_MODEL, adapter_path=adapter)
-
-
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", choices=["gemini", "llama"], required=True)
-    parser.add_argument("--adapter")
+    parser.add_argument("--model", choices=MODEL_CHOICES, required=True)
+    parser.add_argument("--adapter", help="LoRA adapter folder (default: outputs/f1-lora)")
     parser.add_argument("--base")
     parser.add_argument("--test", default="data/plan_test.jsonl")
     parser.add_argument("--limit", type=int)
@@ -53,12 +44,18 @@ def main():
     parser.add_argument("--tag", help="name for the output files")
     args = parser.parse_args()
 
-    tag = args.tag or (args.model + ("-lora" if args.adapter else ""))
+    if args.adapter and args.model != "lora":
+        parser.error("--adapter only applies to --model lora")
+
+    tag = args.tag or f"llama-{args.model}"
     records = [json.loads(line) for line in open(args.test, encoding="utf-8")]
     if args.limit:
         records = records[:args.limit]
 
-    model = load_model(args.model, args.adapter, args.base)
+    try:
+        model = load_model(args.model, adapter_path=args.adapter, base_model=args.base)
+    except FileNotFoundError as error:
+        raise SystemExit(f"Could not load the LoRA model:\n{error}")
     checker = F1Agent(model=model, tools={})
 
     tools = None
@@ -116,7 +113,9 @@ def main():
                 row["total_seconds"] = result.elapsed_seconds
                 row["answer"] = result.answer
             except AgentError as error:
+                # Rejected plan = planning failure, not a tool failure.
                 row["tool_failures"] = None
+                row["total_seconds"] = None
                 row["answer"] = f"AgentError: {error}"
 
         rows.append(row)

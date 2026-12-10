@@ -1,19 +1,15 @@
-# make_dataset - build fine-tuning data for the planning step (and optionally answers)
+# make_dataset - build fine-tuning data for the tool-planning step
 #
-# Planning data:
-#   Questions come from templates, and each template already knows the
-#   correct tool plan, so labels are free and always right. No Gemini calls
-#   needed. Every plan is checked with F1Agent's own validators.
-#   Some templates are held out of training and only appear in the test set,
-#   so the evaluation shows whether Llama generalizes to new phrasings.
+# Questions come from templates, and each template already knows the correct
+# tool plan, so labels are free and always right. No API calls are needed.
+# Every plan is checked with F1Agent's own validators.
+# Some templates are held out of training and only appear in the test set,
+# so the evaluation shows whether Llama generalizes to new phrasings.
 #
-# Answer data (optional, run on your laptop: needs internet + GEMINI_API_KEY):
-#   --answers N runs the real OpenF1 tools for N training questions and has
-#   Gemini write the answer. Llama learns to imitate those answers.
+# Writes data/plan_train.jsonl, data/plan_val.jsonl, data/plan_test.jsonl.
 #
 # Usage:
-#   python make_dataset.py                       # planning data only
-#   python make_dataset.py --answers 150         # + 150 answer examples
+#   python make_dataset.py
 
 import argparse
 import json
@@ -21,7 +17,7 @@ import random
 from pathlib import Path
 
 from agent import F1Agent
-from prompts import build_plan_prompt, build_answer_prompt
+from prompts import build_plan_prompt
 
 YEARS = [2023, 2024, 2025, 2026]
 
@@ -178,51 +174,11 @@ def write_jsonl(path, rows):
     print(f"wrote {len(rows):>5} rows -> {path}")
 
 
-def build_answer_examples(records, n):
-    """Run the real tools, then have Gemini write the reference answer."""
-    import time
-    from pathlib import Path as _P
-    from dotenv import load_dotenv
-    load_dotenv(_P(__file__).resolve().parent.parent / ".env", override=True)
-
-    from model import GeminiModel
-    from tools import (get_race_results, get_qualifying_results,
-                       get_fastest_lap, get_driver_standings)
-
-    tools = {
-        "get_race_results": get_race_results,
-        "get_qualifying_results": get_qualifying_results,
-        "get_fastest_lap": get_fastest_lap,
-        "get_driver_standings": get_driver_standings,
-    }
-    gemini = GeminiModel()
-    rows = []
-
-    for i, rec in enumerate(records[:n], start=1):
-        results = []
-        for step, c in enumerate(rec["gold_plan"]["tool_calls"], start=1):
-            output = tools[c["tool"]](**c["arguments"])
-            results.append(F1Agent._format_tool_result(
-                step, c["tool"], c["arguments"], output))
-
-        try:
-            answer = gemini.generate_answer(rec["question"], results)
-        except Exception as error:
-            print(f"  skip ({error})")
-            continue
-
-        rows.append(to_sft(build_answer_prompt(rec["question"], results), answer))
-        print(f"answer {i}/{n}")
-        time.sleep(1)  # be gentle with OpenF1 and the Gemini rate limit
-    return rows
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--train", type=int, default=1200)
     parser.add_argument("--val", type=int, default=120)
     parser.add_argument("--test", type=int, default=200)
-    parser.add_argument("--answers", type=int, default=0)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--out", default="data")
     args = parser.parse_args()
@@ -252,10 +208,6 @@ def main():
     write_jsonl(out / "plan_train.jsonl", plan_rows(train))
     write_jsonl(out / "plan_val.jsonl", plan_rows(val))
     write_jsonl(out / "plan_test.jsonl", test)  # raw: question + gold_plan
-
-    if args.answers:
-        write_jsonl(out / "answer_train.jsonl",
-                    build_answer_examples(train, args.answers))
 
 
 if __name__ == "__main__":

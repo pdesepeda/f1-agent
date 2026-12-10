@@ -12,7 +12,7 @@ grep -q "HF_HOME" ~/.bashrc || echo "export HF_HOME=$HF_HOME" >> ~/.bashrc
 module load miniconda3/24.1.2-py310          # if this fails: module spider miniconda3
 conda create -y -n f1llama python=3.11
 source activate f1llama
-pip install torch transformers peft trl datasets accelerate requests python-dotenv
+pip install torch transformers peft trl datasets accelerate requests
 
 # Llama is gated: accept Meta's license on the model page first, then:
 hf auth login                   # paste your Hugging Face access token
